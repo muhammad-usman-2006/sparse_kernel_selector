@@ -1,0 +1,10 @@
+results/
+data/
+downloads/
+__pycache__/
+*.pyc
+.venv/
+venv/
+research_env/
+build/
+dist/

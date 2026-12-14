@@ -1,96 +1,85 @@
 import csv
-def read_file(file):
-    with open(file, "r") as f:
-        new_list = []
+def read_path(path):
+    with open(path, "r") as f:
+        grid = []
         expected_columns = None
         for i, line in enumerate(f, start=1):
             line = line.split()
-            if line == []:
+            if not line:
                 continue
             if expected_columns is None:
                 expected_columns = len(line)
             elif len(line) != expected_columns:
                 raise ValueError(f"Line {i}: Expected {expected_columns} columns, found {len(line)}")
-
-            newer_list = []
-            for char in line:
+            row = []
+            for value in line:
                 try:
-                    newer_list.append(int(char))
+                    row.append(int(value))
                 except ValueError:
-                    raise ValueError(f"Line {i}: '{char}' is not an integer")
-            new_list.append(newer_list)
-
-        if not new_list:
+                    raise ValueError(f"Line {i}: '{value}' is not an integer")
+            grid.append(row)
+        if not grid:
             raise ValueError("File has no data")
 
-        shape = (len(new_list), len(new_list[0]))
-        return shape, read_matrix(new_list)
+        shape = (len(grid), len(grid[0]))
+        return shape, read_matrix(grid)
 
-    
+
 def read_matrix(matrix):
     sparse = {}
-
     for i, row in enumerate(matrix):
         for j, value in enumerate(row):
             if value != 0:
                 sparse[(i, j)] = value
-
     return sparse
-
 
 def get_value(sparse, row, column):
     return sparse.get((row, column), 0)
 
-grid = [
-    [0, 5, 0],
-    [0, 0, 8]
-]
-
-matrix = read_matrix(grid)
-
-row = set()
-for key in matrix:
-    row.add(key[0])
-
-total_entries = len(matrix)
-shape = (len(grid), len(grid[0]))
-
-print(row)
-print(total_entries)
-print(shape)
-
-new_matrix = matrix.copy()
-
-for key in matrix:
-    if key[0] == 1:
-        del new_matrix[key]
-
-new_row = set()
-for key in new_matrix:
-    new_row.add(key[0])
-new_total_entries = len(new_matrix)
-
-print(new_row)
-print(new_total_entries)
-print(shape)
-
-print(read_file("tests/tiny.txt"))
-
-def write_summary(file):
-    shape, sparse = read_file(file)
-
+def write_summary(path):
+    shape, sparse = read_path(path)
     rows = shape[0]
     columns = shape[1]
     nonzeros = len(sparse)
 
     density = nonzeros / (rows * columns)
-
+    name = path.split("/")[-1]
     with open("results/tiny.csv", "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["name", "rows", "columns", "nonzeros", "density"])
-        writer.writerow([file, rows, columns, nonzeros, density])
+        writer.writerow([name, rows, columns, nonzeros, density])
+
+
+
+shape, sparse = read_path("tests/tiny.txt")
+assert get_value(sparse, 0, 1) == 0
+assert get_value(sparse, 0, 2) == -1
+assert (0, 1) not in sparse
+assert shape == (2, 3)
+assert sparse == {(0, 0): 2, (0, 2): -1, (1, 1): 3}
+assert len(sparse) == 3
+assert read_path("tests/blank_line.txt") == ((2, 3), {(0, 0): 2, (0, 2): -1, (1, 1): 3})
+
+try:
+    read_path("tests/short_row.txt")
+    assert False, "Expected ValueError for tests/short_row.txt"
+except ValueError as e:
+    assert str(e) == "Line 3: Expected 3 columns, found 2"
+try:
+    read_path("tests/word.txt")
+    assert False, "Expected ValueError for tests/word.txt"
+except ValueError as e:
+    assert str(e) == "Line 3: 'hello' is not an integer"
+
+assert read_path("tests/zero_row.txt") == ((3, 3), {(0, 0): 2, (0, 2): -1, (2, 1): 3})
+
 write_summary("tests/tiny.txt")
 with open("results/tiny.csv", "r", newline="") as f:
     reader = csv.reader(f)
-    for row in reader:
-        print(row)
+    summary = list(reader)
+
+assert summary[0] == ["name", "rows", "columns", "nonzeros", "density"]
+assert summary[1] == ["tiny.txt", "2", "3", "3", "0.5"]
+assert len(summary) == 2
+
+print("All tests passed")
